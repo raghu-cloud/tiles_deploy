@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DINOv3 Similarity Search</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            padding: 40px;
+            max-width: 800px;
+            width: 100%;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .upload-area {
+            border: 3px dashed #ddd;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 30px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .upload-area:hover {
+            border-color: #667eea;
+            background-color: #f8f9ff;
+        }
+
+        .upload-area.dragover {
+            border-color: #667eea;
+            background-color: #f0f4ff;
+        }
+
+        .upload-icon {
+            font-size: 3em;
+            color: #ddd;
+            margin-bottom: 20px;
+        }
+
+        .upload-text {
+            color: #666;
+            font-size: 1.2em;
+            margin-bottom: 10px;
+        }
+
+        .upload-hint {
+            color: #999;
+            font-size: 0.9em;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .images-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .preview-container {
+            text-align: center;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+            max-width: 400px;
+            margin: 0 auto;
+        }
+
+        .image-actions {
+            position: relative;
+            display: inline-block;
+        }
+
+        .remove-button {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(255, 0, 0, 0.8);
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: all 0.3s ease;
+        }
+
+        .remove-button:hover {
+            background: rgba(255, 0, 0, 1);
+            transform: scale(1.05);
+        }
+
+        .preview-image {
+            width: 300px;
+            height: 300px;
+            border-radius: 10px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+            object-fit: cover;
+        }
+
+        .upload-area {
+            transition: all 0.3s ease;
+            margin-top: 20px;
+            background: rgba(255, 255, 255, 0.95);
+        }
+
+        .upload-area.with-preview {
+            padding: 20px;
+            margin: 20px 0;
+            border: 2px dashed #667eea;
+            background: rgba(102, 126, 234, 0.05);
+        }
+
+        .search-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 50px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 0 auto;
+            display: block;
+        }
+
+        .search-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .search-button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .results {
+            margin-top: 30px;
+            display: none;
+        }
+
+        .results h3 {
+            color: #333;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .result-item {
+            background: #f8f9ff;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 15px;
+            border-left: 4px solid #667eea;
+            transition: all 0.3s ease;
+        }
+
+        .result-item:hover {
+            transform: translateX(5px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .result-name {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .result-similarity {
+            color: #667eea;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .result-interpretation {
+            color: #666;
+            font-style: italic;
+        }
+
+        .error {
+            background: #ffe6e6;
+            color: #d63031;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            display: none;
+        }
+
+        .success {
+            background: #e6f7e6;
+            color: #00b894;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 DINOv3 Similarity Search</h1>
+            <p>Upload an image to find similar tile textures</p>
+        </div>
+
+        <div class="upload-area" id="uploadArea">
+            <div class="upload-icon">📁</div>
+            <div class="upload-text">Click to upload or drag & drop another image</div>
+            <div class="upload-hint">Supports JPG, PNG, GIF formats</div>
+            <input type="file" id="fileInput" accept="image/*">
+        </div>
+
+        <div class="preview-container" id="previewContainer" style="display: none;">
+            <div class="image-actions">
+                <img id="previewImage" class="preview-image" alt="Preview">
+                <button id="removeButton" class="remove-button">❌ Remove Image</button>
+            </div>
+            <button id="searchButton" class="search-button">🔍 Find Similar Textures</button>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Analyzing image and finding similar textures...</p>
+        </div>
+
+        <div class="error" id="error"></div>
+        <div class="success" id="success"></div>
+
+        <div class="results" id="results">
+            <h3>🎯 Most Similar Textures</h3>
+            <div id="resultsList"></div>
+        </div>
+    </div>
+
+    <script>
+        // Wait for DOM to be fully loaded
+        document.addEventListener('DOMContentLoaded', function() {
+            const uploadArea = document.getElementById('uploadArea');
+            const fileInput = document.getElementById('fileInput');
+            const previewContainer = document.getElementById('previewContainer');
+            const previewImage = document.getElementById('previewImage');
+            const searchButton = document.getElementById('searchButton');
+            const removeButton = document.getElementById('removeButton');
+            const loading = document.getElementById('loading');
+            const results = document.getElementById('results');
+            const resultsList = document.getElementById('resultsList');
+            const errorDiv = document.getElementById('error');
+            const successDiv = document.getElementById('success');
+
+            // Add remove button handler
+            removeButton.addEventListener('click', () => {
+                previewImage.src = '';
+                previewContainer.style.display = 'none';
+                uploadArea.style.display = 'block';
+                fileInput.value = '';
+                hideMessages();
+                hideResults();
+            });
+
+            // Check if all elements are found
+            if (!uploadArea || !fileInput || !previewContainer || !previewImage || 
+                !searchButton || !loading || !results || !resultsList || 
+                !errorDiv || !successDiv) {
+                console.error('Some DOM elements not found. Check HTML structure.');
+                return;
+            }
+
+        // API endpoint
+        const API_URL = '/find_similar';
+        // Upload area click handler
+        uploadArea.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        // File input change handler
+        fileInput.addEventListener('change', handleFileSelect);
+
+        // Drag and drop handlers
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        // File selection handler
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) {
+                handleFile(file);
+            }
+        }
+
+        // Handle file
+        function handleFile(file) {
+            if (!file.type.startsWith('image/')) {
+                showError('Please select a valid image file.');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewImage.src = e.target.result;
+                previewContainer.style.display = 'block';
+                uploadArea.style.display = 'none';  // Hide upload area when image is shown
+                hideMessages();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Search button handler
+        searchButton.addEventListener('click', async () => {
+            const file = fileInput.files[0];
+            if (!file) {
+                showError('Please select an image first.');
+                return;
+            }
+
+            await searchSimilar(file);
+        });
+
+        // Search for similar textures
+        async function searchSimilar(file) {
+            showLoading();
+            hideMessages();
+            hideResults();
+
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('top_k', '5');
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                console.log('API Response:', data);
+                hideLoading();
+                
+                if (data && Array.isArray(data.results)) {
+                    showResults(data.results);
+                    showSuccess(`Found ${data.results.length} similar textures!`);
+                } else {
+                    console.error('Invalid API response format:', data);
+                    showError('Invalid response format from server');
+                }
+
+            } catch (error) {
+                hideLoading();
+                showError(`Error: ${error.message}. Make sure the API server is running on port 8000.`);
+                console.error('Error:', error);
+            }
+        }
+
+        // Show results
+        function showResults(results) {
+            console.log('Showing results:', results);
+            resultsList.innerHTML = '';
+            
+            if (!Array.isArray(results)) {
+                console.error('Results is not an array:', results);
+                showError('Invalid results format received from server');
+                return;
+            }
+            
+            try {
+                results.forEach((result, index) => {
+                    console.log('Processing result:', result);
+                    const resultItem = document.createElement('div');
+                    resultItem.className = 'result-item';
+                    
+                    const similarity = (result.similarity * 100).toFixed(2);
+                    const interpretation = getInterpretation(result.similarity);
+                    
+                    resultItem.innerHTML = `
+                        <div class="result-name">${index + 1}. ${result.class_name}</div>
+                        <div class="result-similarity">Similarity: ${similarity}%</div>
+                        <div class="result-interpretation">${interpretation}</div>
+                    `;
+                    
+                    resultsList.appendChild(resultItem);
+                });
+                
+                const resultsDiv = document.getElementById('results');
+                if (resultsDiv) {
+                    resultsDiv.style.display = 'block';
+                } else {
+                    console.error('Results div not found');
+                }
+            } catch (error) {
+                console.error('Error processing results:', error);
+                showError('Error displaying results: ' + error.message);
+            }
+        }
+
+        // Get interpretation based on similarity score
+        function getInterpretation(similarity) {
+            if (similarity > 0.9) return "🎯 Extremely similar texture";
+            if (similarity > 0.8) return "🔥 Very similar texture";
+            if (similarity > 0.7) return "✅ Moderately similar texture";
+            if (similarity > 0.6) return "👌 Somewhat similar texture";
+            return "❌ Different texture";
+        }
+
+        // UI helper functions
+        function showLoading() {
+            loading.style.display = 'block';
+            searchButton.disabled = true;
+        }
+
+        function hideLoading() {
+            loading.style.display = 'none';
+            searchButton.disabled = false;
+        }
+
+        function showError(message) {
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+            successDiv.style.display = 'none';
+        }
+
+        function showSuccess(message) {
+            successDiv.textContent = message;
+            successDiv.style.display = 'block';
+            errorDiv.style.display = 'none';
+        }
+
+        function hideMessages() {
+            errorDiv.style.display = 'none';
+            successDiv.style.display = 'none';
+        }
+
+        function hideResults() {
+            results.style.display = 'none';
+        }
+
+        // Reset functionality
+        function reset() {
+            uploadArea.style.display = 'block';
+            uploadArea.classList.remove('with-preview');
+            previewContainer.style.display = 'none';
+            fileInput.value = '';
+            hideMessages();
+            hideResults();
+            
+            // Clear all previous images
+            const previousImagesDiv = document.getElementById('previousImages');
+            previousImagesDiv.innerHTML = '';
+            
+            // Clear current preview
+            previewImage.src = '';
+        }
+
+        // Add reset button functionality
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                reset();
+            }
+        });
+        }); // End of DOMContentLoaded
+    </script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+{
+  "model_info": {
+    "dinov3_model": "facebook/dinov3-vitl16-pretrain-lvd1689m",
+    "embedding_dimension": 2048,
+    "use_concat_cls_mean": true
+  },
+  "pipeline_config": {
+    "patch_size": 1024,
+    "stride": 128,
+    "overlap_ratio": 0.875
+  },
+  "results": {
+    "num_classes": 10,
+    "num_images": 79,
+    "class_names": [
+      "Santa_Fe",
+      "symphony",
+      "Versatone",
+      "Vinylrock_2",
+      "Minerval_A",
+      "Baroque",
+      "Fine_Fissured",
+      "vinylshield",
+      "Sereno_Fine_Fissured",
+      "Sand_Micro"
+    ],
+    "timestamp": "2025-10-06T12:34:34.378727"
+  }
+}
